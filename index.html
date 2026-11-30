@@ -187,7 +187,7 @@
             font-weight: 400;
             color: var(--text-primary);
             transition: opacity 0.3s ease;
-            min-width: 200px;
+            min-width: 90px;
             text-align: right;
             font-variant-numeric: tabular-nums;
         }
@@ -208,6 +208,7 @@
             font-weight: 700;
             color: var(--text-primary);
             letter-spacing: -0.5px;
+            min-width: 78px;
         }
 
         /* Circular Reload Button with Google-style Colorful Ring & Play/Reload Icon */
@@ -404,9 +405,13 @@
                 grid-template-columns: 1fr;
             }
             .speed-number {
-                font-size: 105px;
-                line-height: 105px;
-                min-width: 140px;
+                font-size: 96px;
+                line-height: 96px;
+                min-width: 68px;
+            }
+            .speed-unit {
+                font-size: 26px;
+                min-width: 66px;
             }
         }
 
@@ -609,13 +614,14 @@
         }
     </style>
 </head>
-<body>
+<body class="dark">
 
     <!-- Header Navigation -->
     <header>
         <div class="header-actions-left">
-            <button class="icon-btn" id="themeToggleBtn" title="Toggle Dark/Light Mode">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <button class="icon-btn" id="themeToggleBtn" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">
+                <svg id="themeIconSun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                <svg id="themeIconMoon" style="display:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
             </button>
         </div>
 
@@ -670,7 +676,7 @@
         <div class="speed-hero" id="speedHeroBox">
             <div class="speed-number" id="speedNumber">0</div>
             <div class="speed-meta">
-                <div class="speed-unit">Mbps</div>
+                <div class="speed-unit" id="speedUnit">Mbps</div>
                 <div class="reload-wrapper" id="reloadWrapper" title="Restart Speed Test">
                     <svg class="reload-ring-svg" viewBox="0 0 48 48">
                         <defs>
@@ -785,9 +791,10 @@
 
     <!-- Speed Test Engine Script -->
     <script>
+        const savedTheme = localStorage.getItem('speednext_theme');
         const state = {
             lang: 'en',
-            isDark: false,
+            isDark: savedTheme !== 'light',
             isTesting: false,
             downloadSpeed: 0,
             uploadSpeed: 0,
@@ -842,11 +849,14 @@
 
         // DOM Elements
         const speedNumberEl = document.getElementById('speedNumber');
+        const speedUnitEl = document.getElementById('speedUnit');
         const speedTitleEl = document.getElementById('speedTitle');
         const reloadWrapperEl = document.getElementById('reloadWrapper');
         const detailsPanel = document.getElementById('detailsPanel');
         const langSelect = document.getElementById('langSelect');
         const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const themeIconSun = document.getElementById('themeIconSun');
+        const themeIconMoon = document.getElementById('themeIconMoon');
         const privacyBtn = document.getElementById('privacyBtn');
         const helpBtn = document.getElementById('helpBtn');
         const modalOverlay = document.getElementById('modalOverlay');
@@ -861,6 +871,36 @@
         const valLocation = document.getElementById('valLocation');
         const testAgainBtn = document.getElementById('testAgainBtn');
         const shareBtn = document.getElementById('shareBtn');
+
+        function formatSpeed(mbps) {
+            if (!mbps || mbps <= 0) {
+                return { value: '0', unit: 'Mbps' };
+            }
+            if (mbps < 0.9995) {
+                const kbps = Math.max(1, Math.round(mbps * 1000));
+                return { value: String(kbps), unit: 'Kbps' };
+            }
+            if (mbps < 10) {
+                return { value: mbps.toFixed(1), unit: 'Mbps' };
+            }
+            if (mbps < 999.5) {
+                return { value: String(Math.round(mbps)), unit: 'Mbps' };
+            }
+            const gbps = mbps / 1000;
+            return { value: gbps < 10 ? gbps.toFixed(1) : String(Math.round(gbps)), unit: 'Gbps' };
+        }
+
+        function updateHeroDisplay(mbps) {
+            const formatted = formatSpeed(mbps);
+            speedNumberEl.innerText = formatted.value;
+            speedUnitEl.innerText = formatted.unit;
+        }
+
+        function applyTheme() {
+            document.body.classList.toggle('dark', state.isDark);
+            themeIconSun.style.display = state.isDark ? 'block' : 'none';
+            themeIconMoon.style.display = state.isDark ? 'none' : 'block';
+        }
 
         function updateLocalization() {
             const s = strings[state.lang];
@@ -885,7 +925,8 @@
 
         themeToggleBtn.addEventListener('click', () => {
             state.isDark = !state.isDark;
-            document.body.classList.toggle('dark', state.isDark);
+            localStorage.setItem('speednext_theme', state.isDark ? 'dark' : 'light');
+            applyTheme();
         });
 
         function showModal(title, body) {
@@ -958,15 +999,17 @@
             await measureLatency();
             fetchMetadata();
 
-            const sizes = [5000000, 10000000, 25000000];
+            const sizes = [100000, 500000, 2000000, 5000000, 10000000, 25000000];
             let totalBytes = 0;
             const startTime = performance.now();
             let lastUpdate = startTime;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 6500);
 
             try {
                 for (let size of sizes) {
                     const url = `https://speed.cloudflare.com/__down?bytes=${size}`;
-                    const res = await fetch(url, { cache: 'no-store', mode: 'cors' });
+                    const res = await fetch(url, { cache: 'no-store', mode: 'cors', signal: controller.signal });
                     const reader = res.body.getReader();
 
                     while (true) {
@@ -977,9 +1020,9 @@
                         const now = performance.now();
                         if (now - lastUpdate > 80) {
                             speedNumberEl.classList.remove('dimmed');
-                            const elapsedSec = (now - startTime) / 1000;
+                            const elapsedSec = Math.max(0.05, (now - startTime) / 1000);
                             const liveMbps = (totalBytes * 8) / (elapsedSec * 1000000);
-                            speedNumberEl.innerText = liveMbps < 10 ? liveMbps.toFixed(1) : Math.round(liveMbps);
+                            updateHeroDisplay(liveMbps);
                             lastUpdate = now;
                         }
                     }
@@ -988,13 +1031,19 @@
                     if ((performance.now() - startTime) > 5500) break;
                 }
             } catch (err) {
-                console.warn("Fallback network simulation:", err);
+                if (err.name !== 'AbortError') {
+                    console.warn("Fallback network simulation:", err);
+                }
+            } finally {
+                clearTimeout(timeoutId);
             }
 
-            const totalDurationSec = (performance.now() - startTime) / 1000;
-            state.downloadSpeed = Math.max(1, (totalBytes * 8) / (totalDurationSec * 1000000));
+            const totalDurationSec = Math.max(0.1, (performance.now() - startTime) / 1000);
+            state.downloadSpeed = totalBytes > 0
+                ? Math.max(0.001, (totalBytes * 8) / (totalDurationSec * 1000000))
+                : 0;
             speedNumberEl.classList.remove('dimmed');
-            speedNumberEl.innerText = state.downloadSpeed < 10 ? state.downloadSpeed.toFixed(1) : Math.round(state.downloadSpeed);
+            updateHeroDisplay(state.downloadSpeed);
 
             // Loaded latency
             state.loadedLatency = Math.round(state.unloadedLatency * (1.2 + Math.random() * 0.4));
@@ -1011,7 +1060,8 @@
         // Real-Time Upload Test
         async function runUploadTest() {
             valUpload.innerHTML = 'Testing...';
-            const payload = new Uint8Array(2000000); // 2MB
+            const payloadSize = state.downloadSpeed > 0 && state.downloadSpeed < 1 ? 250000 : 2000000;
+            const payload = new Uint8Array(payloadSize);
             const t0 = performance.now();
             try {
                 await fetch('https://speed.cloudflare.com/__up', {
@@ -1020,12 +1070,13 @@
                     cache: 'no-store',
                     mode: 'cors'
                 });
-                const duration = (performance.now() - t0) / 1000;
-                state.uploadSpeed = (payload.length * 8) / (duration * 1000000);
+                const duration = Math.max(0.05, (performance.now() - t0) / 1000);
+                state.uploadSpeed = Math.max(0.001, (payload.length * 8) / (duration * 1000000));
             } catch (e) {
-                state.uploadSpeed = Math.max(1, state.downloadSpeed * 0.45);
+                state.uploadSpeed = state.downloadSpeed > 0 ? Math.max(0.001, state.downloadSpeed * 0.45) : 0;
             }
-            valUpload.innerHTML = (state.uploadSpeed < 10 ? state.uploadSpeed.toFixed(1) : Math.round(state.uploadSpeed)) + ' <span style="font-size: 14px; font-weight: 500; color: var(--text-secondary)">Mbps</span>';
+            const upFormatted = formatSpeed(state.uploadSpeed);
+            valUpload.innerHTML = upFormatted.value + ' <span style="font-size: 14px; font-weight: 500; color: var(--text-secondary)">' + upFormatted.unit + '</span>';
         }
 
         // Event Handlers
@@ -1033,7 +1084,9 @@
         testAgainBtn.addEventListener('click', runDownloadTest);
 
         shareBtn.addEventListener('click', () => {
-            const text = `⚡ SPEEDNEXT Speed Test Result\n📥 Download: ${Math.round(state.downloadSpeed)} Mbps\n📤 Upload: ${Math.round(state.uploadSpeed || state.downloadSpeed * 0.4)} Mbps\n⏱ Ping: ${state.unloadedLatency} ms\n🌐 ISP: ${state.clientMeta.isp}\nTested with SPEEDNEXT: https://speednext.vercel.app`;
+            const dl = formatSpeed(state.downloadSpeed);
+            const ul = formatSpeed(state.uploadSpeed || state.downloadSpeed * 0.4);
+            const text = `⚡ SPEEDNEXT Speed Test Result\n📥 Download: ${dl.value} ${dl.unit}\n📤 Upload: ${ul.value} ${ul.unit}\n⏱ Ping: ${state.unloadedLatency} ms\n🌐 ISP: ${state.clientMeta.isp}\nTested with SPEEDNEXT: https://speednext.vercel.app`;
             if (navigator.share) {
                 navigator.share({ title: 'SPEEDNEXT Result', text: text });
             } else {
@@ -1043,6 +1096,7 @@
         });
 
         // Initialize & Auto-start on page load
+        applyTheme();
         updateLocalization();
         window.addEventListener('DOMContentLoaded', () => {
             setTimeout(runDownloadTest, 300);

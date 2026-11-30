@@ -41,7 +41,7 @@ data class SpeedTestUiState(
     val networkMeta: NetworkMeta = NetworkMeta(),
     val isDetailsExpanded: Boolean = false,
     val errorMessage: String? = null,
-    val isDarkMode: Boolean = false,
+    val isDarkMode: Boolean = true,
     val language: AppLanguage = AppLanguage.EN,
     val parallelStreams: Int = 3,
     val testDurationSec: Int = 10

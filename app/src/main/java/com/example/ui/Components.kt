@@ -225,6 +225,33 @@ fun SpeedNextLogo(
  * Massive bold number on the left (e.g., 51),
  * with "Mbps" and the green-bordered reload circle stacked vertically on the right.
  */
+/**
+ * Formats speed in Mbps into (displayValue, unitText) with clean Kbps, Mbps, and Gbps scaling.
+ * Sub-1 Mbps speeds show as whole integers in Kbps (e.g. "1" + "Kbps", "450" + "Kbps").
+ */
+fun formatSpeedValueAndUnit(speedMbps: Double): Pair<String, String> {
+    if (speedMbps <= 0.0) {
+        return "0" to "Mbps"
+    }
+    if (speedMbps < 0.9995) {
+        val kbps = kotlin.math.round(speedMbps * 1000.0).toInt().coerceAtLeast(1)
+        return kbps.toString() to "Kbps"
+    }
+    if (speedMbps < 10.0) {
+        return String.format(Locale.US, "%.1f", speedMbps) to "Mbps"
+    }
+    if (speedMbps < 999.5) {
+        return String.format(Locale.US, "%.0f", speedMbps) to "Mbps"
+    }
+    val gbps = speedMbps / 1000.0
+    val gbpsText = if (gbps < 10.0) {
+        String.format(Locale.US, "%.1f", gbps)
+    } else {
+        String.format(Locale.US, "%.0f", gbps)
+    }
+    return gbpsText to "Gbps"
+}
+
 @Composable
 fun SpeedDisplayHero(
     speedMbps: Double,
@@ -242,12 +269,11 @@ fun SpeedDisplayHero(
         label = "speed_alpha"
     )
 
-    val speedText = when {
-        phase == TestPhase.IDLE -> "0"
-        isDimmed -> if (speedMbps < 10.0 && speedMbps > 0) String.format(Locale.US, "%.1f", speedMbps) else String.format(Locale.US, "%.0f", speedMbps)
-        phase == TestPhase.CONNECTING -> if (speedMbps > 0) String.format(Locale.US, if (speedMbps < 10.0) "%.1f" else "%.0f", speedMbps) else "0"
-        speedMbps < 10.0 -> String.format(Locale.US, "%.1f", speedMbps)
-        else -> String.format(Locale.US, "%.0f", speedMbps)
+    val (speedText, unitText) = when {
+        phase == TestPhase.IDLE -> "0" to "Mbps"
+        isDimmed -> if (speedMbps > 0) formatSpeedValueAndUnit(speedMbps) else "0" to "Mbps"
+        phase == TestPhase.CONNECTING -> if (speedMbps > 0) formatSpeedValueAndUnit(speedMbps) else "0" to "Mbps"
+        else -> formatSpeedValueAndUnit(speedMbps)
     }
 
     val numberColor = if (isDark) Color.White else Color(0xFF181818)
@@ -257,11 +283,11 @@ fun SpeedDisplayHero(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
     ) {
-        // Giant Speed Number (Exact font size & scale from screenshot)
+        // Giant Speed Number
         Text(
             text = speedText,
-            fontSize = 145.sp,
-            lineHeight = 145.sp,
+            fontSize = if (speedText.length >= 3) 120.sp else 145.sp,
+            lineHeight = if (speedText.length >= 3) 120.sp else 145.sp,
             fontWeight = FontWeight.Normal,
             fontFamily = FontFamily.SansSerif,
             color = numberColor.copy(alpha = animatedAlpha),
@@ -270,15 +296,14 @@ fun SpeedDisplayHero(
 
         Spacer(modifier = Modifier.width(14.dp))
 
-        // Right side: "Mbps" on top, green reload circle below
+        // Right side: Dynamic Unit ("Kbps" / "Mbps" / "Gbps") on top, reload circle below
         Column(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // "Mbps" Unit
             Text(
-                text = "Mbps",
-                fontSize = 38.sp,
+                text = unitText,
+                fontSize = 36.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.SansSerif,
                 color = if (isDark) Color(0xFFE5E7EB) else Color(0xFF222222)
@@ -701,14 +726,19 @@ fun DetailedInfoSection(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
+                    val (uploadVal, uploadUnit) = if (state.uploadSpeed > 0) {
+                        formatSpeedValueAndUnit(state.uploadSpeed)
+                    } else {
+                        "--" to "Mbps"
+                    }
                     Text(
-                        text = if (state.uploadSpeed > 0) String.format(Locale.US, "%.1f", state.uploadSpeed) else "--",
+                        text = uploadVal,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Black,
                         color = if (state.uploadSpeed > 0) accentBlue else valueColor
                     )
                     Text(
-                        text = "Mbps",
+                        text = uploadUnit,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = labelColor
@@ -942,15 +972,17 @@ fun HistorySheet(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    val (dlVal, dlUnit) = formatSpeedValueAndUnit(record.downloadSpeedMbps)
                                     Text(
-                                        text = "↓ ${String.format(Locale.US, "%.1f", record.downloadSpeedMbps)} Mbps",
+                                        text = "↓ $dlVal $dlUnit",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         color = if (isDark) Color(0xFF34D399) else Color(0xFF00A82D)
                                     )
                                     if (record.uploadSpeedMbps > 0) {
+                                        val (ulVal, ulUnit) = formatSpeedValueAndUnit(record.uploadSpeedMbps)
                                         Text(
-                                            text = "↑ ${String.format(Locale.US, "%.1f", record.uploadSpeedMbps)} Mbps",
+                                            text = "↑ $ulVal $ulUnit",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.sp,
                                             color = if (isDark) Color(0xFF60A5FA) else Color(0xFF0284C7)

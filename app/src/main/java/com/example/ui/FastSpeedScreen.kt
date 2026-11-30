@@ -266,11 +266,13 @@ fun FastSpeedScreen(
                         isDark = state.isDarkMode,
                         onTestAgain = { viewModel.startFullTest() },
                         onShare = {
+                            val (dlVal, dlUnit) = formatSpeedValueAndUnit(state.downloadSpeed)
                             val shareText = buildString {
                                 append("⚡ SPEEDNEXT Speed Test Result\n")
-                                append("📥 Download: ${String.format(Locale.US, "%.1f", state.downloadSpeed)} Mbps\n")
+                                append("📥 Download: $dlVal $dlUnit\n")
                                 if (state.uploadSpeed > 0) {
-                                    append("📤 Upload: ${String.format(Locale.US, "%.1f", state.uploadSpeed)} Mbps\n")
+                                    val (ulVal, ulUnit) = formatSpeedValueAndUnit(state.uploadSpeed)
+                                    append("📤 Upload: $ulVal $ulUnit\n")
                                 }
                                 append("⏱ Ping: ${state.unloadedLatencyMs} ms\n")
                                 append("🌐 ISP: ${state.networkMeta.ispName}\n")
